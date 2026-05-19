@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "A11yTask AI",
+    "slug": "a11ytask-ai",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "plugins": [
+      "expo-speech-recognition"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "A11yTask AI uses the microphone to draft tasks by voice.",
+        "NSSpeechRecognitionUsageDescription": "A11yTask AI uses speech recognition to turn your voice into task text."
+      }
+    },
+    "android": {
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    }
+  }
+}
