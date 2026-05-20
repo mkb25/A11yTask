@@ -1,12 +1,17 @@
 import React from "react";
 import { SafeAreaView, StatusBar, StyleSheet } from "react-native";
 import HomeScreen from "./src/screens/HomeScreen";
-import { colors } from "./src/theme/tokens";
+import { useAppTheme } from "./src/theme/useAppTheme";
 
 export default function App() {
+  const { colors, isDark } = useAppTheme();
+  
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]}>
+      <StatusBar 
+        barStyle={isDark ? "light-content" : "dark-content"} 
+        backgroundColor={colors.background} 
+      />
       <HomeScreen />
     </SafeAreaView>
   );
@@ -14,7 +19,6 @@ export default function App() {
 
 const styles = StyleSheet.create({
   safeArea: {
-    flex: 1,
-    backgroundColor: colors.background
+    flex: 1
   }
 });

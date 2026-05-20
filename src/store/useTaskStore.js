@@ -34,6 +34,14 @@ export const useTaskStore = create(
   persist(
     (set, get) => ({
       tasks: [],
+      voiceFeedbackEnabled: true,
+      speechRate: 1.0,
+      speechPitch: 1.0,
+      themeMode: "system",
+      setVoiceFeedbackEnabled: (enabled) => set({ voiceFeedbackEnabled: enabled }),
+      setSpeechRate: (rate) => set({ speechRate: rate }),
+      setSpeechPitch: (pitch) => set({ speechPitch: pitch }),
+      setThemeMode: (mode) => set({ themeMode: mode }),
       addTask: (text, analysis) => {
         const nextTask = createTask(text, analysis);
         set({ tasks: sortTasks([nextTask, ...get().tasks]) });
@@ -58,7 +66,13 @@ export const useTaskStore = create(
     {
       name: "a11ytask-ai-task-store",
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (state) => ({ tasks: state.tasks })
+      partialize: (state) => ({ 
+        tasks: state.tasks,
+        voiceFeedbackEnabled: state.voiceFeedbackEnabled,
+        speechRate: state.speechRate,
+        speechPitch: state.speechPitch,
+        themeMode: state.themeMode
+      })
     }
   )
 );

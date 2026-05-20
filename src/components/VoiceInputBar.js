@@ -1,16 +1,53 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Animated, StyleSheet, Text, TextInput, View } from "react-native";
 import * as Speech from "expo-speech";
+import { Ionicons } from "@expo/vector-icons";
 import {
   ExpoSpeechRecognitionModule,
   useSpeechRecognitionEvent
 } from "expo-speech-recognition";
 import AccessibleButton from "./AccessibleButton";
-import { colors, radii, spacing, typography } from "../theme/tokens";
+import { radii, spacing, typography } from "../theme/tokens";
+import { useAppTheme } from "../theme/useAppTheme";
 
 export default function VoiceInputBar({ onSubmitTask, isSubmitting }) {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [draft, setDraft] = useState("");
   const [isListening, setIsListening] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
+
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    let animation;
+    if (isListening) {
+      pulseAnim.setValue(1);
+      animation = Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, {
+            toValue: 1.4,
+            duration: 1000,
+            useNativeDriver: true
+          }),
+          Animated.timing(pulseAnim, {
+            toValue: 1,
+            duration: 1000,
+            useNativeDriver: true
+          })
+        ])
+      );
+      animation.start();
+    } else {
+      pulseAnim.setValue(1);
+    }
+
+    return () => {
+      if (animation) {
+        animation.stop();
+      }
+    };
+  }, [isListening, pulseAnim]);
 
   useSpeechRecognitionEvent("start", () => {
     setIsListening(true);
@@ -22,7 +59,6 @@ export default function VoiceInputBar({ onSubmitTask, isSubmitting }) {
 
   useSpeechRecognitionEvent("result", (event) => {
     const spokenText = event.results?.[0]?.transcript ?? "";
-
     if (spokenText) {
       setDraft(spokenText);
     }
@@ -51,7 +87,6 @@ export default function VoiceInputBar({ onSubmitTask, isSubmitting }) {
       }
 
       const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-
       if (!permission.granted) {
         Speech.speak("Microphone and speech recognition permissions are needed for voice input.");
         return;
@@ -84,7 +119,7 @@ export default function VoiceInputBar({ onSubmitTask, isSubmitting }) {
   return (
     <View style={styles.container}>
       <Text allowFontScaling={true} maxFontSizeMultiplier={2} style={styles.label}>
-        Add a task
+        Add a task with AI
       </Text>
       <View style={styles.inputRow}>
         <TextInput
@@ -97,43 +132,85 @@ export default function VoiceInputBar({ onSubmitTask, isSubmitting }) {
           editable={!isSubmitting}
           multiline={true}
           onChangeText={setDraft}
-          placeholder="Type or dictate a task"
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
+          placeholder="Type or dictate a task..."
           placeholderTextColor={colors.textMuted}
           returnKeyType="done"
-          style={styles.input}
+          style={[
+            styles.input,
+            isFocused && styles.inputFocused
+          ]}
           value={draft}
         />
 
-        <AccessibleButton
-          label={isListening ? "Stop" : "Mic"}
-          accessibilityLabel={isListening ? "Stop voice input" : "Start voice input"}
-          accessibilityHint="Activates speech recognition and places recognized speech into the task field."
-          onPress={toggleListening}
-          disabled={isSubmitting}
-          variant={isListening ? "danger" : "secondary"}
-          style={styles.micButton}
-        />
+        <View style={styles.micWrapper}>
+          {isListening && (
+            <Animated.View
+              style={[
+                styles.pulseRing,
+                {
+                  transform: [{ scale: pulseAnim }],
+                  opacity: pulseAnim.interpolate({
+                    inputRange: [1, 1.4],
+                    outputRange: [0.6, 0]
+                  })
+                }
+              ]}
+            />
+          )}
+          <AccessibleButton
+            accessibilityLabel={isListening ? "Stop voice input" : "Start voice input"}
+            accessibilityHint="Activates speech recognition and places recognized speech into the task field."
+            onPress={toggleListening}
+            disabled={isSubmitting}
+            variant={isListening ? "danger" : "secondary"}
+            style={styles.micButton}
+            icon={
+              <Ionicons
+                name={isListening ? "stop" : "mic"}
+                size={22}
+                color={isListening ? colors.priorityText : colors.primary}
+              />
+            }
+          />
+        </View>
       </View>
 
       <AccessibleButton
-        label="Add task"
+        label="Analyze & Add Task"
         accessibilityLabel="Add task"
         accessibilityHint="Analyzes the task with AI, then saves it to your prioritized task list."
         onPress={submitDraft}
         disabled={!trimmedDraft || isSubmitting}
         loading={isSubmitting}
+        style={styles.addButton}
+        icon={
+          <Ionicons
+            name="sparkles"
+            size={18}
+            color={!trimmedDraft || isSubmitting ? colors.textMuted : colors.priorityText}
+          />
+        }
       />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors) => StyleSheet.create({
   container: {
     backgroundColor: colors.surface,
     borderTopColor: colors.border,
-    borderTopWidth: 1,
+    borderTopWidth: 1.5,
     gap: spacing.md,
-    padding: spacing.lg
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xl,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -3 },
+    shadowOpacity: 0.1,
+    shadowRadius: 5,
+    elevation: 10
   },
   label: {
     color: colors.text,
@@ -147,10 +224,10 @@ const styles = StyleSheet.create({
     gap: spacing.md
   },
   input: {
-    backgroundColor: colors.background,
+    backgroundColor: colors.surfaceMuted,
     borderColor: colors.border,
     borderRadius: radii.md,
-    borderWidth: 2,
+    borderWidth: 1.5,
     color: colors.text,
     flex: 1,
     fontSize: typography.body,
@@ -160,8 +237,32 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     textAlignVertical: "top"
   },
+  inputFocused: {
+    borderColor: colors.borderActive,
+    backgroundColor: colors.surfaceActive
+  },
+  micWrapper: {
+    position: "relative",
+    justifyContent: "center",
+    alignItems: "center"
+  },
   micButton: {
-    alignSelf: "stretch",
-    paddingHorizontal: spacing.md
+    height: 56,
+    width: 56,
+    borderRadius: radii.md,
+    paddingHorizontal: 0,
+    paddingVertical: 0
+  },
+  pulseRing: {
+    position: "absolute",
+    width: 56,
+    height: 56,
+    borderRadius: radii.md,
+    backgroundColor: colors.danger,
+    zIndex: 0
+  },
+  addButton: {
+    borderRadius: radii.md
   }
 });
+
